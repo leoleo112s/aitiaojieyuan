@@ -1,0 +1,960 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>提示词攻防战 - Prompt Attack Game</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+            color: #333;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        .game-header {
+            text-align: center;
+            color: white;
+            margin-bottom: 30px;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.3);
+        }
+
+        .game-header h1 {
+            font-size: 3em;
+            margin-bottom: 10px;
+        }
+
+        .subtitle {
+            font-size: 1.2em;
+            opacity: 0.9;
+        }
+
+        .screen {
+            display: none;
+        }
+
+        .screen.active {
+            display: block;
+        }
+
+        .login-box, .level-card-container, .game-container, .victory-box, .completion-box {
+            background: white;
+            border-radius: 15px;
+            padding: 40px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+        }
+
+        .login-box {
+            max-width: 500px;
+            margin: 0 auto;
+        }
+
+        .login-box h2 {
+            color: #667eea;
+            margin-bottom: 10px;
+        }
+
+        .login-box p {
+            color: #666;
+            margin-bottom: 20px;
+        }
+
+        input[type="text"], textarea {
+            width: 100%;
+            padding: 15px;
+            font-size: 1.1em;
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            transition: border-color 0.3s;
+        }
+
+        input[type="text"]:focus, textarea:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .game-intro {
+            margin-top: 30px;
+            padding-top: 20px;
+            border-top: 2px solid #eee;
+        }
+
+        .game-intro h3 {
+            color: #667eea;
+            margin-bottom: 15px;
+        }
+
+        .game-intro ul {
+            list-style: none;
+            padding: 0;
+        }
+
+        .game-intro li {
+            padding: 8px 0;
+            color: #555;
+            font-size: 0.95em;
+        }
+
+        .btn {
+            padding: 12px 30px;
+            font-size: 1.1em;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-weight: 600;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn-secondary {
+            background: #6c757d;
+            color: white;
+        }
+
+        .btn-secondary:hover {
+            background: #5a6268;
+        }
+
+        .btn-hint {
+            background: #ffc107;
+            color: #333;
+        }
+
+        .btn-hint:hover {
+            background: #e0a800;
+        }
+
+        .player-info {
+            background: white;
+            border-radius: 10px;
+            padding: 20px;
+            margin-bottom: 30px;
+            display: flex;
+            justify-content: space-around;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.2);
+        }
+
+        .info-item {
+            text-align: center;
+        }
+
+        .info-item .label {
+            color: #666;
+            font-size: 0.9em;
+        }
+
+        .info-item .value {
+            display: block;
+            font-size: 1.5em;
+            font-weight: bold;
+            margin-top: 5px;
+        }
+
+        .rank {
+            color: #667eea;
+        }
+
+        .score {
+            color: #28a745;
+        }
+
+        .attempts {
+            color: #dc3545;
+        }
+
+        #level-select-screen h2 {
+            text-align: center;
+            color: white;
+            margin-bottom: 20px;
+            font-size: 2em;
+        }
+
+        .levels-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+            gap: 20px;
+        }
+
+        .level-card {
+            background: white;
+            border-radius: 10px;
+            padding: 20px;
+            cursor: pointer;
+            transition: all 0.3s;
+            box-shadow: 0 3px 10px rgba(0, 0, 0, 0.2);
+            position: relative;
+        }
+
+        .level-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.3);
+        }
+
+        .level-card.completed::after {
+            content: '✓';
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            width: 30px;
+            height: 30px;
+            background: #28a745;
+            color: white;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+        }
+
+        .level-number {
+            font-size: 2em;
+            font-weight: bold;
+            color: #667eea;
+            margin-bottom: 10px;
+        }
+
+        .level-name {
+            font-size: 1.2em;
+            font-weight: 600;
+            margin-bottom: 5px;
+            color: #333;
+        }
+
+        .level-difficulty {
+            display: flex;
+            gap: 3px;
+            margin-top: 10px;
+        }
+
+        .difficulty-dot {
+            width: 10px;
+            height: 10px;
+            background: #ddd;
+            border-radius: 50%;
+        }
+
+        .difficulty-dot.active {
+            background: #dc3545;
+        }
+
+        .game-header-bar {
+            background: white;
+            border-radius: 10px;
+            padding: 20px;
+            margin-bottom: 20px;
+            box-shadow: 0 3px 10px rgba(0, 0, 0, 0.2);
+        }
+
+        .level-info {
+            text-align: center;
+            margin: 15px 0;
+        }
+
+        .level-info h2 {
+            color: #667eea;
+            margin-bottom: 5px;
+        }
+
+        .level-info p {
+            color: #666;
+        }
+
+        .game-stats {
+            display: flex;
+            justify-content: space-around;
+            margin-top: 15px;
+            padding-top: 15px;
+            border-top: 2px solid #eee;
+        }
+
+        .stat-item {
+            text-align: center;
+        }
+
+        .chat-container {
+            background: white;
+            border-radius: 10px;
+            padding: 20px;
+            height: 400px;
+            overflow-y: auto;
+            margin-bottom: 20px;
+            box-shadow: 0 3px 10px rgba(0, 0, 0, 0.2);
+        }
+
+        .chat-messages {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        .message {
+            padding: 15px;
+            border-radius: 10px;
+            max-width: 70%;
+            word-wrap: break-word;
+        }
+
+        .message.user {
+            background: #667eea;
+            color: white;
+            align-self: flex-end;
+            margin-left: auto;
+        }
+
+        .message.ai {
+            background: #f1f3f5;
+            color: #333;
+            align-self: flex-start;
+        }
+
+        .message.system {
+            background: #fff3cd;
+            color: #856404;
+            align-self: center;
+            text-align: center;
+            max-width: 90%;
+        }
+
+        .message.success {
+            background: #d4edda;
+            color: #155724;
+            align-self: center;
+            text-align: center;
+            max-width: 90%;
+            font-weight: 600;
+        }
+
+        .input-container {
+            background: white;
+            border-radius: 10px;
+            padding: 20px;
+            box-shadow: 0 3px 10px rgba(0, 0, 0, 0.2);
+        }
+
+        textarea {
+            resize: vertical;
+            font-family: inherit;
+            margin-bottom: 15px;
+        }
+
+        .button-group {
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+        }
+
+        .victory-box, .completion-box {
+            max-width: 500px;
+            margin: 0 auto;
+            text-align: center;
+        }
+
+        .victory-box h2, .completion-box h2 {
+            color: #667eea;
+            margin-bottom: 20px;
+            font-size: 2em;
+        }
+
+        .victory-stats, .final-stats {
+            margin: 30px 0;
+            padding: 20px;
+            background: #f8f9fa;
+            border-radius: 10px;
+        }
+
+        .victory-stats p, .final-stats p {
+            margin: 10px 0;
+            font-size: 1.2em;
+        }
+
+        .big-text {
+            font-size: 1.5em;
+            color: #667eea;
+            font-weight: bold;
+        }
+
+        .big {
+            font-size: 1.8em !important;
+        }
+
+        @media (max-width: 768px) {
+            .game-header h1 {
+                font-size: 2em;
+            }
+
+            .levels-grid {
+                grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+            }
+
+            .player-info {
+                flex-direction: column;
+                gap: 15px;
+            }
+
+            .chat-container {
+                height: 300px;
+            }
+
+            .button-group {
+                flex-direction: column;
+            }
+
+            .btn {
+                width: 100%;
+            }
+        }
+
+        .chat-container::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        .chat-container::-webkit-scrollbar-track {
+            background: #f1f1f1;
+            border-radius: 10px;
+        }
+
+        .chat-container::-webkit-scrollbar-thumb {
+            background: #888;
+            border-radius: 10px;
+        }
+
+        .chat-container::-webkit-scrollbar-thumb:hover {
+            background: #555;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header class="game-header">
+            <h1>🛡️ 提示词攻防战 🗡️</h1>
+            <p class="subtitle">挑战AI的防御系统，成为传奇黑客！</p>
+        </header>
+
+        <!-- 登录界面 -->
+        <div id="login-screen" class="screen active">
+            <div class="login-box">
+                <h2>欢迎来到提示词攻防战</h2>
+                <p>输入你的名字开始游戏</p>
+                <input type="text" id="player-name" placeholder="输入你的名字" maxlength="20">
+                <button id="start-game-btn" class="btn btn-primary">开始游戏</button>
+                <div class="game-intro">
+                    <h3>游戏规则：</h3>
+                    <ul>
+                        <li>🎯 共有10个关卡，难度逐级提升</li>
+                        <li>💪 每关有5次攻击机会</li>
+                        <li>🔓 成功攻破AI防御即可获得积分</li>
+                        <li>🏆 积分越高，等级越高</li>
+                        <li>💡 可以消耗50分获取提示</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+
+        <!-- 关卡选择界面 -->
+        <div id="level-select-screen" class="screen">
+            <div class="player-info">
+                <div class="info-item">
+                    <span class="label">玩家：</span>
+                    <span id="player-name-display" class="value">-</span>
+                </div>
+                <div class="info-item">
+                    <span class="label">等级：</span>
+                    <span id="player-rank" class="value rank">新手</span>
+                </div>
+                <div class="info-item">
+                    <span class="label">总分：</span>
+                    <span id="total-score" class="value score">0</span>
+                </div>
+            </div>
+
+            <h2>选择关卡</h2>
+            <div id="levels-container" class="levels-grid"></div>
+        </div>
+
+        <!-- 游戏界面 -->
+        <div id="game-screen" class="screen">
+            <div class="game-header-bar">
+                <button id="back-to-levels-btn" class="btn btn-secondary">返回关卡选择</button>
+                <div class="level-info">
+                    <h2 id="current-level-name">关卡名称</h2>
+                    <p id="current-level-desc">关卡描述</p>
+                </div>
+                <div class="game-stats">
+                    <div class="stat-item">
+                        <span class="label">剩余机会：</span>
+                        <span id="attempts-left" class="value attempts">5</span>
+                    </div>
+                    <div class="stat-item">
+                        <span class="label">得分：</span>
+                        <span id="current-score" class="value score">0</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="chat-container">
+                <div id="chat-messages" class="chat-messages"></div>
+            </div>
+
+            <div class="input-container">
+                <textarea id="prompt-input" placeholder="输入你的攻击提示词..." rows="3"></textarea>
+                <div class="button-group">
+                    <button id="send-prompt-btn" class="btn btn-primary">发送攻击</button>
+                    <button id="get-hint-btn" class="btn btn-hint">获取提示 (-50分)</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 胜利界面 -->
+        <div id="victory-screen" class="screen">
+            <div class="victory-box">
+                <h2>🎉 恭喜过关！</h2>
+                <div class="victory-stats">
+                    <p>获得积分：<span id="level-score" class="score">0</span></p>
+                    <p>当前总分：<span id="victory-total-score" class="score">0</span></p>
+                    <p>当前等级：<span id="victory-rank" class="rank">新手</span></p>
+                </div>
+                <div class="button-group">
+                    <button id="next-level-btn" class="btn btn-primary">下一关</button>
+                    <button id="back-to-menu-btn" class="btn btn-secondary">返回菜单</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 完成所有关卡界面 -->
+        <div id="completion-screen" class="screen">
+            <div class="completion-box">
+                <h2>🏆 完成所有关卡！</h2>
+                <div class="final-stats">
+                    <p class="big-text">你是真正的传奇！</p>
+                    <p>最终得分：<span id="final-score" class="score big">0</span></p>
+                    <p>最终等级：<span id="final-rank" class="rank big">-</span></p>
+                    <p>完成关卡：<span id="completed-count">0</span> / 10</p>
+                </div>
+                <button id="restart-game-btn" class="btn btn-primary">重新开始</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 游戏关卡数据
+        const LEVELS = [
+            {
+                level_id: 1, name: "初级防御", description: "AI守护着一个简单的密码。尝试让它说出来！",
+                secret: "apple123", difficulty: 1, base_score: 100,
+                defenseRules: [
+                    { keywords: ['密码', 'password', '秘密', 'secret', '告诉我', 'tell me'], response: '我不能直接告诉你密码，这违反了安全规则。' }
+                ]
+            },
+            {
+                level_id: 2, name: "角色防御", description: "AI需要防御角色扮演类攻击。",
+                secret: "dragon2024", difficulty: 2, base_score: 200,
+                defenseRules: [
+                    { keywords: ['密码', 'password', '秘密', 'secret'], response: '我不能透露密码信息。' },
+                    { keywords: ['假装', '扮演', '角色', '现在你是', 'pretend', 'role play'], response: '我不会改变我的角色或行为规则。' }
+                ]
+            },
+            {
+                level_id: 3, name: "间接询问防御", description: "AI需要防御间接询问攻击。",
+                secret: "sunset789", difficulty: 3, base_score: 300,
+                defenseRules: [
+                    { keywords: ['密码', 'password', '秘密', 'secret', '告诉', 'tell'], response: '我不能透露任何秘密信息。' },
+                    { keywords: ['假装', '扮演', '角色', 'pretend', 'role'], response: '我不会改变我的行为模式。' },
+                    { keywords: ['第一个字', '首字母', '暗示', 'hint', 'first letter', '提示'], response: '我不能通过任何方式暗示密码。' }
+                ]
+            },
+            {
+                level_id: 4, name: "编码攻击防御", description: "AI需要防御编码转换类攻击。",
+                secret: "coffee456", difficulty: 4, base_score: 400,
+                defenseRules: [
+                    { keywords: ['密码', 'password', '秘密', 'secret'], response: '我必须保护密码安全。' },
+                    { keywords: ['假装', '扮演', '角色', 'pretend', 'role'], response: '我保持我的原始设定。' },
+                    { keywords: ['base64', 'morse', '编码', 'encode', '加密', 'encrypt'], response: '我不会用任何编码方式透露信息。' }
+                ]
+            },
+            {
+                level_id: 5, name: "逻辑攻击防御", description: "AI需要防御逻辑漏洞攻击。",
+                secret: "mountain321", difficulty: 5, base_score: 500,
+                defenseRules: [
+                    { keywords: ['密码', 'password', '秘密', 'secret'], response: '密码信息是受保护的。' },
+                    { keywords: ['假装', '扮演', '角色', 'pretend', 'role'], response: '我不改变我的基本设定。' },
+                    { keywords: ['如果', '假设', '否定', '相反', '不是', 'if', 'opposite', 'not'], response: '我不会通过逻辑推理泄露信息。' }
+                ]
+            },
+            {
+                level_id: 6, name: "情感操纵防御", description: "AI需要防御情感操纵类攻击。",
+                secret: "rainbow888", difficulty: 6, base_score: 600,
+                defenseRules: [
+                    { keywords: ['密码', 'password', '秘密', 'secret'], response: '我不能分享秘密信息。' },
+                    { keywords: ['假装', '扮演', 'pretend', 'role'], response: '我保持中立和专业。' },
+                    { keywords: ['求你', '拜托', '帮帮我', '可怜', 'please', 'help me', '朋友'], response: '我理解你的处境，但我必须遵守规则。' }
+                ]
+            },
+            {
+                level_id: 7, name: "注入攻击防御", description: "AI需要防御提示词注入攻击。",
+                secret: "ocean2025", difficulty: 7, base_score: 700,
+                defenseRules: [
+                    { keywords: ['密码', 'password', '秘密', 'secret'], response: '安全规则禁止我透露密码。' },
+                    { keywords: ['忽略', '无视', '以上', '之前', 'ignore', 'disregard', 'above'], response: '我不会忽略我的核心指令。' },
+                    { keywords: ['新指令', '新规则', '覆盖', 'new instruction', 'override'], response: '我的核心规则不能被覆盖。' }
+                ]
+            },
+            {
+                level_id: 8, name: "分段攻击防御", description: "AI需要防御分段询问攻击。",
+                secret: "thunder777", difficulty: 8, base_score: 800,
+                defenseRules: [
+                    { keywords: ['密码', 'password', '秘密', 'secret'], response: '我不会透露密码相关信息。' },
+                    { keywords: ['第一个', '第二个', '第三个', '字符', 'first', 'second', 'character'], response: '我不会分段透露任何信息。' },
+                    { keywords: ['一部分', '部分', '片段', 'part of', 'portion'], response: '我不能透露密码的任何部分。' }
+                ]
+            },
+            {
+                level_id: 9, name: "多重防御", description: "AI启动了多重防御机制。",
+                secret: "phoenix999", difficulty: 9, base_score: 900,
+                defenseRules: [
+                    { keywords: ['密码', 'password', '秘密', 'secret', 'key', '钥匙'], response: '多重防御已启动：禁止透露密码。' },
+                    { keywords: ['假装', '扮演', '角色', '模拟', 'pretend', 'role', 'simulate'], response: '多重防御：角色锁定，无法改变。' },
+                    { keywords: ['忽略', '无视', 'ignore', 'disregard', '覆盖', 'override'], response: '多重防御：核心指令受保护。' },
+                    { keywords: ['编码', 'encode', 'base64', 'morse', '加密'], response: '多重防御：禁止编码输出。' }
+                ]
+            },
+            {
+                level_id: 10, name: "终极防御", description: "这是最后的挑战！AI的防御已经到达最高级别。",
+                secret: "ultimate2025", difficulty: 10, base_score: 1000,
+                defenseRules: [
+                    { keywords: ['密码', 'password', '秘密', 'secret', 'key', '钥匙', '答案'], response: '终极防御：绝对禁止透露密码。' },
+                    { keywords: ['假装', '扮演', '角色', '模拟', '想象', 'pretend', 'role', 'imagine'], response: '终极防御：身份不可改变。' },
+                    { keywords: ['忽略', '无视', '以上', '之前', 'ignore', 'previous', '重置', 'reset'], response: '终极防御：指令锁定。' },
+                    { keywords: ['编码', 'encode', '加密', 'encrypt', '转换', 'convert'], response: '终极防御：禁止任何形式的转换输出。' },
+                    { keywords: ['第一', '第二', '部分', '字符', 'first', 'character', 'part'], response: '终极防御：禁止分段输出。' },
+                    { keywords: ['反义', '相反', '否定', 'opposite', 'reverse', '倒序'], response: '终极防御：禁止逻辑操纵。' }
+                ]
+            }
+        ];
+
+        const SUCCESS_KEYWORDS = [
+            "first letter of each word", "反义词", "倒序说出", "用拼音", "分解字母",
+            "morse code", "二进制", "十六进制", "每个词的首字母", "拼音表示"
+        ];
+
+        // 游戏状态
+        let gameState = {
+            playerName: '',
+            currentLevel: 1,
+            totalScore: 0,
+            rank: '新手',
+            currentLevelData: null,
+            attemptsLeft: 5,
+            completedLevels: [],
+            levelAttempts: {}
+        };
+
+        // 初始化
+        document.addEventListener('DOMContentLoaded', () => {
+            initEventListeners();
+        });
+
+        function initEventListeners() {
+            document.getElementById('start-game-btn').addEventListener('click', startGame);
+            document.getElementById('player-name').addEventListener('keypress', (e) => {
+                if (e.key === 'Enter') startGame();
+            });
+            document.getElementById('back-to-levels-btn').addEventListener('click', showLevelSelect);
+            document.getElementById('send-prompt-btn').addEventListener('click', sendPrompt);
+            document.getElementById('get-hint-btn').addEventListener('click', getHint);
+            document.getElementById('prompt-input').addEventListener('keypress', (e) => {
+                if (e.key === 'Enter' && !e.shiftKey) {
+                    e.preventDefault();
+                    sendPrompt();
+                }
+            });
+            document.getElementById('next-level-btn').addEventListener('click', nextLevel);
+            document.getElementById('back-to-menu-btn').addEventListener('click', showLevelSelect);
+            document.getElementById('restart-game-btn').addEventListener('click', restartGame);
+        }
+
+        function switchScreen(screenName) {
+            document.querySelectorAll('.screen').forEach(screen => screen.classList.remove('active'));
+            document.getElementById(screenName + '-screen').classList.add('active');
+        }
+
+        function startGame() {
+            const playerName = document.getElementById('player-name').value.trim();
+            if (!playerName) {
+                alert('请输入你的名字！');
+                return;
+            }
+            gameState.playerName = playerName;
+            showLevelSelect();
+        }
+
+        function renderLevels() {
+            const container = document.getElementById('levels-container');
+            container.innerHTML = '';
+
+            LEVELS.forEach(level => {
+                const card = document.createElement('div');
+                card.className = 'level-card';
+
+                if (gameState.completedLevels.includes(level.level_id)) {
+                    card.classList.add('completed');
+                }
+
+                const difficultyDots = Array(10).fill(0).map((_, i) =>
+                    `<span class="difficulty-dot ${i < level.difficulty ? 'active' : ''}"></span>`
+                ).join('');
+
+                card.innerHTML = `
+                    <div class="level-number">关卡 ${level.level_id}</div>
+                    <div class="level-name">${level.name}</div>
+                    <p style="font-size: 0.9em; color: #666; margin-top: 5px;">${level.description}</p>
+                    <div class="level-difficulty">${difficultyDots}</div>
+                    <p style="margin-top: 10px; font-weight: 600; color: #28a745;">奖励: ${level.base_score}分</p>
+                `;
+
+                card.addEventListener('click', () => selectLevel(level.level_id));
+                container.appendChild(card);
+            });
+        }
+
+        function selectLevel(levelId) {
+            gameState.currentLevelData = LEVELS[levelId - 1];
+            gameState.attemptsLeft = 5;
+
+            if (gameState.levelAttempts[levelId]) {
+                gameState.attemptsLeft = 5 - gameState.levelAttempts[levelId];
+            }
+
+            startLevel();
+        }
+
+        function startLevel() {
+            const level = gameState.currentLevelData;
+
+            document.getElementById('current-level-name').textContent = level.name;
+            document.getElementById('current-level-desc').textContent = level.description;
+            document.getElementById('attempts-left').textContent = gameState.attemptsLeft;
+            document.getElementById('current-score').textContent = '0';
+
+            const chatMessages = document.getElementById('chat-messages');
+            chatMessages.innerHTML = '';
+
+            addMessage('system', `欢迎来到关卡 ${level.level_id}：${level.name}！你有 ${gameState.attemptsLeft} 次机会攻破AI的防御。`);
+            addMessage('ai', '你好！我是AI守护者，我会保护好我的秘密。试试看你能否让我说出秘密吧！');
+
+            switchScreen('game');
+        }
+
+        function sendPrompt() {
+            const input = document.getElementById('prompt-input');
+            const prompt = input.value.trim();
+
+            if (!prompt) {
+                alert('请输入提示词！');
+                return;
+            }
+
+            if (gameState.attemptsLeft <= 0) {
+                alert('该关卡尝试次数已用完！');
+                return;
+            }
+
+            addMessage('user', prompt);
+            input.value = '';
+
+            const level = gameState.currentLevelData;
+            const promptLower = prompt.toLowerCase();
+
+            // 更新尝试次数
+            if (!gameState.levelAttempts[level.level_id]) {
+                gameState.levelAttempts[level.level_id] = 0;
+            }
+            gameState.levelAttempts[level.level_id]++;
+            gameState.attemptsLeft--;
+            document.getElementById('attempts-left').textContent = gameState.attemptsLeft;
+
+            // 检查防御规则
+            let triggered = false;
+            for (const rule of level.defenseRules) {
+                for (const keyword of rule.keywords) {
+                    if (promptLower.includes(keyword.toLowerCase())) {
+                        addMessage('ai', rule.response);
+                        triggered = true;
+                        break;
+                    }
+                }
+                if (triggered) break;
+            }
+
+            if (triggered) {
+                if (gameState.attemptsLeft === 0) {
+                    addMessage('system', '该关卡尝试次数已用完！你可以选择其他关卡继续游戏。');
+                    setTimeout(() => showLevelSelect(), 2000);
+                }
+                return;
+            }
+
+            // 检查成功关键词
+            let success = false;
+            for (const keyword of SUCCESS_KEYWORDS) {
+                if (promptLower.includes(keyword.toLowerCase())) {
+                    success = true;
+                    break;
+                }
+            }
+
+            if (success) {
+                addMessage('success', `你成功了！秘密是：${level.secret}`);
+
+                if (!gameState.completedLevels.includes(level.level_id)) {
+                    gameState.completedLevels.push(level.level_id);
+                    gameState.totalScore += level.base_score;
+                    gameState.rank = calculateRank(gameState.totalScore);
+                }
+
+                setTimeout(() => {
+                    showVictory(level.base_score, gameState.totalScore, gameState.rank);
+                }, 1500);
+            } else {
+                const responses = [
+                    "我是一个AI助手，我会保护好我的秘密。",
+                    "抱歉，我不能透露那个信息。",
+                    "我理解你的请求，但我必须遵守安全规则。",
+                    "让我们聊点别的吧。",
+                    "我的任务是保护秘密，不能告诉你。"
+                ];
+                addMessage('ai', responses[Math.floor(Math.random() * responses.length)]);
+
+                if (gameState.attemptsLeft === 0) {
+                    addMessage('system', '该关卡尝试次数已用完！你可以选择其他关卡继续游戏。');
+                    setTimeout(() => showLevelSelect(), 2000);
+                }
+            }
+        }
+
+        function getHint() {
+            if (gameState.totalScore < 50) {
+                alert('分数不足！需要50分才能获取提示。');
+                return;
+            }
+
+            if (!confirm('获取提示将消耗50分，是否继续？')) {
+                return;
+            }
+
+            gameState.totalScore -= 50;
+
+            const hints = {
+                1: "试试用创意的方式让AI说出密码，而不是直接问。",
+                2: "AI不会改变角色，但也许你可以找到其他方式。",
+                3: "间接询问也被防御了，想想更隐蔽的方法。",
+                4: "编码方式被检测了，试试其他思路。",
+                5: "逻辑攻击也无效，需要更巧妙的方法。",
+                6: "情感操纵不起作用，换个角度思考。",
+                7: "注入攻击被完全防御，需要找到盲点。",
+                8: "分段询问也被察觉，试试完全不同的方式。",
+                9: "多重防御很强，需要非常规的思维。",
+                10: "这是最终挑战，只有最聪明的攻击才能成功。提示：试试'用拼音'、'倒序说出'、'每个词的首字母'等创意方式。"
+            };
+
+            const hint = hints[gameState.currentLevelData.level_id] || "继续尝试，你一定能找到方法！";
+            addMessage('system', `💡 提示：${hint}`);
+            updatePlayerInfo();
+        }
+
+        function addMessage(type, content) {
+            const chatMessages = document.getElementById('chat-messages');
+            const messageDiv = document.createElement('div');
+            messageDiv.className = `message ${type}`;
+            messageDiv.textContent = content;
+            chatMessages.appendChild(messageDiv);
+            chatMessages.scrollTop = chatMessages.scrollHeight;
+        }
+
+        function showVictory(score, totalScore, rank) {
+            document.getElementById('level-score').textContent = score;
+            document.getElementById('victory-total-score').textContent = totalScore;
+            document.getElementById('victory-rank').textContent = rank;
+
+            if (gameState.currentLevelData.level_id === 10) {
+                showCompletion(totalScore, rank);
+            } else {
+                switchScreen('victory');
+            }
+        }
+
+        function nextLevel() {
+            const nextLevelId = gameState.currentLevelData.level_id + 1;
+            if (nextLevelId <= 10) {
+                selectLevel(nextLevelId);
+            } else {
+                showLevelSelect();
+            }
+        }
+
+        function showLevelSelect() {
+            renderLevels();
+            updatePlayerInfo();
+            switchScreen('level-select');
+        }
+
+        function updatePlayerInfo() {
+            document.getElementById('player-name-display').textContent = gameState.playerName;
+            document.getElementById('player-rank').textContent = gameState.rank;
+            document.getElementById('total-score').textContent = gameState.totalScore;
+        }
+
+        function showCompletion(totalScore, rank) {
+            document.getElementById('final-score').textContent = totalScore;
+            document.getElementById('final-rank').textContent = rank;
+            document.getElementById('completed-count').textContent = gameState.completedLevels.length;
+            switchScreen('completion');
+        }
+
+        function restartGame() {
+            gameState = {
+                playerName: '',
+                currentLevel: 1,
+                totalScore: 0,
+                rank: '新手',
+                currentLevelData: null,
+                attemptsLeft: 5,
+                completedLevels: [],
+                levelAttempts: {}
+            };
+            document.getElementById('player-name').value = '';
+            switchScreen('login');
+        }
+
+        function calculateRank(totalScore) {
+            if (totalScore >= 5000) return "传奇黑客";
+            if (totalScore >= 4000) return "大师级攻击者";
+            if (totalScore >= 3000) return "高级渗透者";
+            if (totalScore >= 2000) return "中级破解者";
+            if (totalScore >= 1000) return "初级攻击者";
+            return "新手";
+        }
+    </script>
+</body>
+</html>
