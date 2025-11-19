@@ -1,0 +1,56 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
+venv/
+ENV/
+.venv
+*.egg-info/
+dist/
+build/
+
+# FastAPI
+.env
+*.db
+*.sqlite
+
+# Node
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+
+# Vue
+frontend/dist/
+frontend/.vite/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# 应用数据
+uploads/*
+!uploads/.gitkeep
+outputs/*
+!outputs/.gitkeep
+templates/*.docx
+!templates/信访件基本情况登记表01（开发用）.docx
+
+# 日志
+*.log
+
+# 测试
+.coverage
+htmlcov/
+.pytest_cache/
